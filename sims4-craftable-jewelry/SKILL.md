@@ -1,5 +1,6 @@
 ---
 name: sims4-craftable-jewelry
+license: MIT
 description: Make a new craftable jewellery design (earrings, necklace, bracelet, ring) for The Sims 4 Crystal Creations gemology table, starting from a reference picture. Covers modelling in Blender, the worn CAS parts, the display object on the table, the picker, inventory and CAS pictures, the recipe and the script that adds it to the Design Jewelry picker, then installing and testing. Comes with working Python and Blender scripts. Use this whenever someone wants custom or extra craftable jewellery, a new Crystal Creations design, more Design Jewelry options, or to turn a photo of jewellery into Sims 4 CC that works with the jewellery crafting gameplay, even if they only say "make this earring for my Sim".
 ---
 

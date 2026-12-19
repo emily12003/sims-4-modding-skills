@@ -26,4 +26,10 @@ Then ask Claude for what you want ("make this necklace craftable in my game", wi
 
 No EA game files are included. The scripts read them from your own installation.
 
+## License
+
+[MIT](LICENSE): use, change and share the skill and its scripts freely, including in your
+own mods; keep the copyright notice. It covers only what's in this repository, not EA's game
+files or Sims 4 Studio.
+
 The Sims 4 is a trademark of Electronic Arts. This project isn't made or endorsed by EA.
