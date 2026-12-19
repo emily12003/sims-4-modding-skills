@@ -14,6 +14,7 @@ from stbl import write_stbl
 from simdata import Data
 
 import config
+import model_table as MT
 GAME = config.need(config.GAME, 'game_dir')
 PACK = config.PACK
 SIM = GAME + '/%s/SimulationFullBuild0.package' % PACK
@@ -29,6 +30,7 @@ T_RECIPE, T_OBJECT, T_STBL, T_GEOM, T_THUMB = 0xEB97F823, 0xB61DE6B4, 0x220557DA
 T_CASTHUMB = 0x3C1AF1F2   # CAS catalog picture: instance = CAS part id, group = slot (1 = 100x100, 2 = 104x148, ...)
 T_RMAP = 0xAC16FBEC
 T_MODL, T_MLOD = 0x01661233, 0x01D10F34
+T_FTPT, T_LITE = 0xD382BF57, 0x03B4C61D   # footprint, light: EA keys both by the model's instance
 # Resource group rules (confirmed against ~200k installed CC resources and three in-game runs):
 # the game looks up an object definition / catalog object / CAS part in group 0x80000000 when its id
 # has the top bit set and in group 0 otherwise. Our ids must stay below 2**63 (jewelry data goes
@@ -401,6 +403,31 @@ def build_design(spec):
         res.append((T_MODL, 0, new_modl, modl))
         for g in (0, 1):
             res.append((T_MLOD, g, new_modl, open(os.path.join(spec['model'], 'mlod%d.bin' % g), 'rb').read()))
+        # Footprint and light: EA ships both under the model's own instance, and the definition's
+        # footprint key points there too. Mirror that: copy both, re-keyed (the RCOL chunk key
+        # inside holds the instance too).
+        for t in (T_FTPT, T_LITE):
+            b = load_client(t, 0, old_modl)
+            old_k = struct.pack('<Q', old_modl)
+            assert b.count(old_k) == 1, '%08X does not hold its instance once' % t
+            res.append((t, 0, new_modl, b.replace(old_k, struct.pack('<Q', new_modl))))
+        t_, g_, i_, objd = res[k]
+        old_fp = struct.pack('<IIII', old_modl >> 32, old_modl & 0xFFFFFFFF, T_FTPT, 0)
+        assert objd.count(old_fp) == 1, 'the definition does not use the footprint keyed by its model'
+        res[k] = (t_, g_, i_, objd.replace(old_fp, struct.pack('<IIII', new_modl >> 32, new_modl & 0xFFFFFFFF, T_FTPT, 0)))
+        # Model table: the box the game frames its own icons with (crafted pieces' inventory icons).
+        # Without an entry for our model ID the piece is drawn as a speck. One table per model, like
+        # EA's expansion packs; the box comes from our LOD 0 (matches EA's table for all 89 SP49 models).
+        ea_entry = None   # EA's entry, for the fields besides the box: per-model table or the pack's
+        for g, i in ((0, old_modl), (0x5A, 0), (0, 0)):
+            try:
+                ea_entry = MT.entries(load_client(MT.T_MTBL, g, i)).get(old_modl)
+            except KeyError:
+                continue
+            if ea_entry:
+                break
+        mlod0 = open(os.path.join(spec['model'], 'mlod0.bin'), 'rb').read()
+        res.append((MT.T_MTBL, 0, new_modl, MT.table_for(new_modl, mlod0, ea_entry)))
 
     # --- thumbnails (JPEG, 3 sizes; group = low 28 bits of instance << 4 | size)
     if spec.get('thumbs') and os.path.isdir(spec['thumbs']):

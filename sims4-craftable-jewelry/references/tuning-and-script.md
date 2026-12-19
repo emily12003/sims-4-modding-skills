@@ -61,7 +61,9 @@ work, and any later problem is in your art. Remove it before handing the mod ove
 
 1. Design Jewelry picker: the design is listed, with its picture on the blue card, name and
    unlock level.
-2. Craft it: the object on the table and in inventory shows your piece on the stand.
+2. Craft it: the object on the table shows your piece on the stand, and its inventory icon
+   fills the square like EA's do. It must be a crafted piece: bought ones show the catalog
+   picture instead of a drawn icon.
 3. Put it on: visible on the Sim, in several outfits (everyday, formal, swimwear) and from the
    front and side.
 4. CAS: each crystal colour has its own picture.

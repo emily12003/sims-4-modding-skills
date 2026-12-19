@@ -55,8 +55,9 @@ start with `yfAcc_` / `yuAcc_` + type + `SP49Crafted<Design>`.
 
 | Script | What it does |
 |---|---|
-| `stand_model.py` | Earring T-stand: removes EA's earrings from the three visible LODs, adds yours (`SCALE` = how much bigger than worn; 2.7 reads well in inventory icons) |
+| `stand_model.py` | Earring T-stand: removes EA's earrings from the three visible LODs, adds yours (`SCALE` = how much bigger than worn; Solitaire used 2.7, EA's are about 2–3×) |
 | `display_fit.py` | Finds EA's jewellery inside a display mesh by its texture area; optional body→display transform fit |
+| `model_table.py` | Model table (MTBL) for a new model ID: the box the game frames crafted pieces' inventory icons with; called by `build_mod.py` |
 | `display_model.py` | Necklace bust / bracelet drum / ring tray: same replacement, with your piece placed on the stand (see `NECKLACE_DROP`, `BRACELET_DRUM`, `RING_TRAY`) |
 | `bl_display.py`, `bl_stand.py` | Renders of the display models |
 

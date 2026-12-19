@@ -99,8 +99,7 @@ Coordinates: Y up, +x = the Sim's left, +z = front, metres. Blender: `(x, y, z) 
   **vertex count (+44)**, **primitive count (+48)**, **bounds 6 f32 (+52)**, then skin ref etc.
   Meshes often **share** one vertex and index buffer: the stand body follows the jewellery
   mesh. When you change mesh 0's size, shift the stream offset and start index of the meshes
-  after it, and update mesh 0's counts and bounds. The game frames inventory icons by these
-  bounds, so keep them exact.
+  after it, and update mesh 0's counts and bounds, and keep them exact.
 - **VBUF**: 16-byte header (magic, version, flags, **swizzle-info ref at +12**), then vertices.
   Write vertices with the add-on's `VertexBuffer.Buffer.write_vertices` (it handles the packed
   int16 positions and UV scales).
@@ -120,6 +119,19 @@ Coordinates: Y up, +x = the Sim's left, +z = front, metres. Blender: `(x, y, z) 
   fix the table offset and every property offset after the names. The MODL key is inside as
   (u32 instance high, u32 instance low, u32 type, u32 group): replace EA's MODL instance with
   yours.
+- **Footprint 0xD382BF57 and light 0x03B4C61D**: small RCOL resources that EA stores under the
+  **model's instance** (group 0); the footprint also sits in the simulation package. The OBJD's
+  footprint key points at that same instance. Copy both under your new model ID, replacing the
+  instance in the RCOL chunk key inside too, and point the OBJD's footprint key at your copy.
+  (`build_mod.py` does this to mirror EA's layout.)
+- **Model table 0x81CA1A10 (MTBL)**: a bounding box per model ID, used to frame the icons the
+  game draws itself (crafted pieces' inventory icons). With no entry the piece is drawn as a speck.
+  Layout: `'MTBL'`, u32 version 3, u32 count, then 56-byte entries: u64 model instance, u64 0,
+  u32 flags, 6 floats (min x y z, max x y z), f32, u32, u32. A pack ships one big table
+  (SP49: group 0x5A, instance 0) and the game merges tables, so a mod ships its own: group 0,
+  **instance = its model's instance**, one entry, like EP01's per-model tables. The box is the
+  union of LOD 0's meshes without the drop-shadow mesh; that rule reproduces EA's table for all
+  89 SP49 models. `model_table.py` builds it.
 - **COBJ**: catalog name and description STBL keys as two u32 at offset 8.
 
 ## 7. SimData and tuning  [simdata.py, packedxml.py, extract_tuning.py, build_mod.py: patch_simdata]
@@ -154,6 +166,11 @@ the language** (0x00 English). Without an STBL for a language, that language sho
 - **Object thumbnail** 0x3C2A8647, instance = definition ID, group =
   `((definition ID & 0x0FFFFFFF) << 4) | size`, size 1 = 64 px, 2 = 78 px, 3 = 116 px. Used in
   the Design Jewelry picker. Inventory icons are rendered by the game from the model and
-  cached in `localthumbcache.package`.
+  cached in `Documents/Electronic Arts/The Sims 4/localthumbcache.package`.
+- **Reading that cache to see what the game drew**: while the game runs, the cache's index is
+  still zero (it's written on exit), but the pictures are already in the file. Scan it for
+  `FF D8 FF`, walk the JPEG segments (the APP0 `ALFA` segment's PNG follows its big-endian
+  length, past the u16 segment length) to the end marker after `FF DA`, and composite each over
+  the card colour with its mask. Object icons are 64 px; compare yours with EA's side by side.
 - **CAS thumbnail** 0x3C1AF1F2, instance = CAS part ID, group = slot: 1 = 100×100,
   2 = 104×148; earrings also 0x101 and 0x102. Copy the slot set EA ships for the part you cloned.

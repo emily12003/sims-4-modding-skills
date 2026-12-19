@@ -20,7 +20,7 @@ import earring_mesh as E
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'extracted', 'model')
 
-SCALE = 2.7            # display earrings are drawn bigger, like EA's (readable at inventory-icon size)
+SCALE = 2.7            # display earrings are drawn bigger than worn, like EA's display pieces
 ANCHOR_X = 0.042       # where EA's earrings hang on the bar
 ANCHOR_Y = 0.107       # middle of the bar; the hoop's top passes through it
 

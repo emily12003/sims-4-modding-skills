@@ -44,7 +44,7 @@ swap pieces, so everything the game expects is already there:
 | Piece | Resource | Notes |
 |---|---|---|
 | Wearable part | CASP 0x034AEECB + GEOMs 0x015A1849 (4 LODs) + region map 0xAC16FBEC | One CASP per crystal colour; part ID **must fit in 32 bits** |
-| Table object | OBJD 0xC0DB5AE7 + COBJ 0x319E4F1D + MODL 0x01661233 + MLOD 0x01D10F34 | The display stand with the piece on it |
+| Table object | OBJD 0xC0DB5AE7 + COBJ 0x319E4F1D + MODL 0x01661233 + MLOD 0x01D10F34 + footprint 0xD382BF57 + light 0x03B4C61D + model table 0x81CA1A10 | The display stand with the piece on it; EA keys the footprint, light and model-table entry by the model's ID, so your new model ID needs all three |
 | Object tuning | 0xB61DE6B4 (+ SimData 0x545AC67A) | Clone `gemologyTable_CraftedJewelry_<Type>` |
 | Recipe | 0xEB97F823 (+ SimData) | Clone `recipe_Gemology_Jewelry_<Type>_N` |
 | Names | STBL 0x220557DA | Name + description |
@@ -66,7 +66,7 @@ shows EA's original (or nothing) in that spot.
 | **Tooltip / description** in the picker and on hover | Name + description | COBJ name and description STBL keys; STBL entries |
 | **The table while crafting** and **the finished object** (table, floor, shelves) | The display stand with your piece on it | OBJD → your MODL (re-keyed); your MLOD LOD0 (group 0), LOD1 (group 1) and the LOD inside the MODL; EA's shadow MLODs (groups 0x10000+) can stay |
 | **Crystal colour on the finished object** | The stone tinted per crystal | Map your display UVs onto the stone area of EA's display texture; the object's material variants then swap it for you |
-| **Inventory** (Sim and household) | Icon + name | The game renders the icon from the display model (so the piece must be big enough on the stand) and caches it; name from the COBJ |
+| **Inventory** (Sim and household) | Icon + name | Bought pieces show your catalog picture; crafted pieces get an icon the game draws from the display model, framed by the model table box (section 4); name from the COBJ |
 | **Object tuning** (what it is, value, wear interaction) | — | Clone `gemologyTable_CraftedJewelry_<Type>`, rename, point every `cas_part` at your new CAS parts; plus its SimData |
 | **Wearing it** (Put On, outfits) | The piece on the Sim | One **CASP per crystal colour** (27 for each type, plus EA's shared botched part, which stays EA's), each pointing at your 4 GEOM LODs and your region map; textures stay EA's |
 | **CAS catalog** | A picture per crystal colour | CAS thumbnail 0x3C1AF1F2 for **every** new CASP: instance = part ID, group = slot (1 = 100×100, 2 = 104×148; earrings also 0x101 and 0x102 for the other ear) |
@@ -120,8 +120,10 @@ sizes, CAS thumbnail groups), and make one of each.
    disappears in some outfits.
 9. **Display object** (`stand_model.py`, `display_model.py`): in EA's display MODL/MLODs find
    the jewellery by its texture area, remove it, and add yours placed on the stand (bust,
-   bracelet drum, ring tray, earring T-bar). Draw it **well over life size** like EA does
-   (about 2–3×), or it vanishes in inventory icons. Keep the stand meshes. Do LOD0 (MLOD
+   bracelet drum, ring tray, earring T-bar). Draw it over life size like EA does (about 2–3×)
+   so it reads on the stand. Copy EA's footprint and light under your new model ID, point the
+   definition's footprint at the copy, and ship a **model table** for the new model ID
+   (`build_mod.py` and `model_table.py` do all of this). Keep the stand meshes. Do LOD0 (MLOD
    group 0), LOD1 (group 1) **and** the LOD inside the MODL. Shared buffers, swizzle tables and
    differenced indices are explained in `references/formats.md`. Read every mesh back after
    writing.
@@ -164,9 +166,19 @@ IDs with no new art, and check it can be crafted and worn. Remove it before hand
   a close crop instead of the whole stand.
 - **Blank pictures in CAS**: no 0x3C1AF1F2 thumbnails for the new CAS parts. Every crystal
   colour is its own part and needs its own pictures.
-- **Jewellery too small to see in the inventory icon**: the game renders inventory icons from
-  the display model, framed to the whole stand. Draw the piece bigger on the display (the
-  Solitaire earrings needed 2.7×).
+- **Inventory icon of a crafted piece is a speck** (the whole stand drawn about 5× too small,
+  centred): the new model ID has no **model table** entry (MTBL 0x81CA1A10). The game frames the
+  icons it draws itself with that table's bounding box and guesses big without one. Ship a
+  one-entry table under the model's instance, as `model_table.py` builds (layout in
+  `references/formats.md`, section 6). Bought pieces never show this, because they display your
+  catalog picture, so **test icons on a crafted piece**. Diagnosis took many rounds; the test
+  that settled it was a copy of the design pointing at EA's own model ID (fine) against one
+  with the copied model under a new ID (speck). To see exactly what the game drew, read the
+  icons out of `localthumbcache.package` (`references/formats.md`, section 10).
+- **Testing without crafting**: with `testingcheats true` and `bb.showhiddenobjects`, every
+  design (EA's and yours) can be bought in buy mode by name. Use it to check the object and its
+  stand quickly; a bought piece's icon is just your catalog picture, so craft one to check the
+  inventory icon and the real flow.
 - **Inventory icon shows an old version**: the game caches rendered icons in
   `Documents/Electronic Arts/The Sims 4/localthumbcache.package`. With the game closed, rename or
   delete it after every update; the game rebuilds it. Check all three detail levels of the
