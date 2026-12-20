@@ -22,8 +22,9 @@ written down here, and the scripts that finally worked are bundled.
 
 ## 0. Ground rules with the user
 
-- Write a short plan first and show it. Show **Blender previews** of the design and get a yes
-  before building anything for the game. Designs change a lot after the first preview (in the
+- Write a short plan first and show it: for each piece its **name, description, price tier and
+  unlock level** (sections 5 and 6) as well as the design. Show **Blender previews** of the design
+  and get a yes before building anything for the game. Designs change a lot after the first preview (in the
   original project: realistic → EA style → a different earring shape → a finer chain).
 - Ask the user where programs should be installed and how they want downloads checked, and
   follow it. You need Blender 4.x, Python 3.7, a recent Python 3, and Sims 4 Studio (only for its
@@ -46,7 +47,7 @@ swap pieces, so everything the game expects is already there:
 | Wearable part | CASP 0x034AEECB + GEOMs 0x015A1849 (4 LODs) + region map 0xAC16FBEC | One CASP per crystal colour; part ID **must fit in 32 bits** |
 | Table object | OBJD 0xC0DB5AE7 + COBJ 0x319E4F1D + MODL 0x01661233 + MLOD 0x01D10F34 + footprint 0xD382BF57 + light 0x03B4C61D + model table 0x81CA1A10 | The display stand with the piece on it; EA keys the footprint, light and model-table entry by the model's ID, so your new model ID needs all three |
 | Object tuning | 0xB61DE6B4 (+ SimData 0x545AC67A) | Clone `gemologyTable_CraftedJewelry_<Type>` |
-| Recipe | 0xEB97F823 (+ SimData) | Clone `recipe_Gemology_Jewelry_<Type>_N` |
+| Recipe | 0xEB97F823 (+ SimData) | Clone `recipe_Gemology_Jewelry_<Type>_N`; **N sets the price, crafting fee, crystal value multipliers and unlock level** (section 5), so pick N from your piece's complexity, not from the design you cloned the look from |
 | Names | STBL 0x220557DA | Name + description |
 | Picker and inventory pictures | Thumbnail 0x3C2A8647 | 3 sizes per object definition, JPEG + ALFA mask |
 | CAS catalog pictures | CAS thumbnail 0x3C1AF1F2 | Per CAS part (every crystal colour), JPEG + ALFA mask |
@@ -62,7 +63,7 @@ shows EA's original (or nothing) in that spot.
 
 | Where the player sees it | What it shows | Resources to make or swap |
 |---|---|---|
-| **Design Jewelry picker** ("Choose Design" pop-up on the gemology table) | Picture, name, unlock level | Recipe (name STBL key, `skill_test` level, `definition` → your OBJD) + its SimData; the **object definition thumbnail** 0x3C2A8647; the script adding the recipe ID to the picker list |
+| **Design Jewelry picker** ("Choose Design" pop-up on the gemology table) | Picture, name, crafting cost, unlock level | Recipe (name STBL key, `skill_test` level, `flat_fee`, `_retail_price`, `definition` → your OBJD) + its SimData (which repeats `_retail_price`); the **object definition thumbnail** 0x3C2A8647; the script adding the recipe ID to the picker list |
 | **Tooltip / description** in the picker and on hover | Name + description | COBJ name and description STBL keys; STBL entries |
 | **The table while crafting** and **the finished object** (table, floor, shelves) | The display stand with your piece on it | OBJD → your MODL (re-keyed); your MLOD LOD0 (group 0), LOD1 (group 1) and the LOD inside the MODL; EA's shadow MLODs (groups 0x10000+) can stay |
 | **Crystal colour on the finished object** | The stone tinted per crystal | Map your display UVs onto the stone area of EA's display texture; the object's material variants then swap it for you |
@@ -93,7 +94,10 @@ sizes, CAS thumbnail groups), and make one of each.
 ## 3. Workflow
 
 1. **Study the reference picture.** Write down the parts (hoop, hinge, link, stone shape,
-   prong count, chain thickness). Say what you'll simplify.
+   prong count, chain thickness). Say what you'll simplify, and what the game will make of each
+   material: every stone is the crystal the Sim crafts with and every metal is the metal they
+   pick, so pearls become crystal beads and gold becomes "the chosen metal". Name the design
+   after that (section 6), and rate each piece's complexity to get its price tier (section 5).
 2. **Pull EA's template** (`extract_tuning.py`, `extract_casp_assets.py`, `extract_body.py`,
    `display_dump.py`): the CASPs, GEOMs, region map and textures; the display OBJD/MODL/MLODs;
    the recipe and object tuning XML; the body meshes.
@@ -140,8 +144,9 @@ sizes, CAS thumbnail groups), and make one of each.
       worn on EA's body, close up, one per crystal colour (swap the texture and re-render).
     - Make a sheet of your pictures next to EA's on the picker's colour and compare. Also shrink
       the stand picture to ~48 px: the piece must still read.
-11. **Recipe and object** (`build_mod.py`, `references/tuning-and-script.md`): clone EA's recipe,
-    point it at your object definition, set the name, description and unlock level.
+11. **Recipe and object** (`build_mod.py`, `references/tuning-and-script.md`): clone EA's recipe
+    at your piece's price tier (`ea_tier`), point it at your object definition, set the name and
+    description. Only the pipeline test may unlock from the start (`skill_level=None`).
 12. **Script** (`assets/script_template.py`, `build_script.py`): add your recipe IDs to the
     Design Jewelry list. Compile with Python 3.7.
 13. **Build, install, test.** Close the game, install, rename `localthumbcache.package`, then
@@ -192,7 +197,76 @@ IDs with no new art, and check it can be crafted and worn. Remove it before hand
 - Long pure-Python geometry steps (nearest neighbour, ICP) can take ages. Subsample and
   brute-force small sets rather than building clever grids.
 
-## 5. Handing over
+## 5. Price, crafting cost and unlock level
+
+Every EA design sits on one rung of a 12-step ladder, the same for necklaces, earrings,
+bracelets and rings. The recipe number `N` in `recipe_Gemology_Jewelry_<Type>_N` is the rung.
+It sets the base price (`_retail_price`, also stored in the recipe SimData), the crafting fee
+paid at the table (`crafting_cost` / `flat_fee`), the unlock level (the last `skill_test`,
+gemology skill 350972) and the value multipliers per state (`simoleon_value_modifiers_map`:
+cheaper rungs multiply more). The recipes differ in nothing else, so the rung is independent of
+the design whose look you clone.
+
+| `ea_tier` (N) | EA design | Unlocks at gemology level | Base price | Crafting fee |
+|---|---|---|---|---|
+| 1 | Basic | from the start | 98 | 40 |
+| 2 | Chunky | from the start | 135 | 45 |
+| 3 | Raw | from the start | 148 | 50 |
+| 4 | Delicate | 2 | 183 | 70 |
+| 5 | Naturalist | 3 | 235 | 100 |
+| 6 | Eye | 4 | 295 | 130 |
+| 7 | Bling | 5 | 378 | 190 |
+| 8 | Mystic | 6 | 460 | 250 |
+| 9 | Botanical | 7 | 560 | 320 |
+| 10 | Edwardian Gothic | 8 | 670 | 400 |
+| 11 | Star | 9 | 845 | 500 |
+| 12 | Plumbob | 10 | 1,145 | 650 |
+
+**Rate each piece on its own**, by what the Sim has to make. A one-rosette ring is simpler than
+a nine-rosette collar, so pieces of one set can sit on different rungs. EA's examples are on the
+table:
+
+| Rungs | What the piece is |
+|---|---|
+| 1–3 | One plain element: a stone on a chain or cord, a plain stud, a rough crystal |
+| 4 | One small stone in a simple setting, on a fine chain or band |
+| 5 | One stone in a claw (prong) setting, or with a moving part (hinge, swinging drop) |
+| 6–7 | Several set stones, or one shaped motif (an eye, a small cluster) |
+| 8–9 | Many small elements in repeated motifs: flowers, rosettes, bead edges, openwork frames |
+| 10–12 | Ornate, layered statement pieces with many motifs and stones |
+
+Count stones and beads, settings, motifs, moving parts and openwork, and pick the closest rung.
+Worked examples:
+
+- Solitaire Drop (one oval stone in four claws): earrings, necklace and ring on rung 5; the
+  bracelet, with two extra accent stones, on rung 6.
+- Beaded Rosette (rosettes of seven beads): necklace with nine rosettes on rung 9; earrings (two
+  rosettes, openwork frame, bead edge, drop) and bracelet (five rosettes) on rung 8; ring with
+  one rosette on rung 6.
+
+In `DESIGNS` set `ea_tier`. `retail_price`, `crafting_fee` and `skill_level` override single
+values if the user wants something between rungs; keep the three in step, as EA does. Put the
+chosen rung and its reason in the plan. The original Solitaire build kept the cloned design's
+rung (Delicate) for everything and unlocked from the start, and the user rightly called it out.
+
+## 6. Names and descriptions
+
+- **Name only what the game shows.** Stones are always the crafted crystal and metal is always
+  the chosen metal. Don't put materials the game can't make into names or descriptions: no
+  pearl, enamel, gold or silver. A set inspired by seed pearls was first called "Seed Pearl
+  Rosette", but it has no pearls in game, so it became **Beaded Rosette**. Words like crystal,
+  stone, bead, setting, claw and chain are always true.
+- **Describe the model you built, not the photo.** Count what you actually modelled (nine
+  rosettes, six beads round a centre bead) and leave out details you simplified away.
+- Saying the beads take the crystal's colour is fine ("pale crystals give a soft, milky look");
+  promising a colour is not.
+- Keep EA's tone: one or two short sentences; set pieces end with "Matches the … earrings."
+- Display names and descriptions live in the string table and can change at any time without
+  breaking saves. The internal names (`recipe_name`, `obj_name`, `def_name`, CAS part names)
+  feed the IDs, so keep them once anything has been crafted, even after a rename. Give every mod
+  its own `MOD_KEY`: two mods sharing a string-table key overwrite each other's names.
+
+## 7. Handing over
 
 Tell the user exactly what to test (the checklist in `references/tuning-and-script.md`) and what
 you couldn't verify without the game. Send previews with every build.

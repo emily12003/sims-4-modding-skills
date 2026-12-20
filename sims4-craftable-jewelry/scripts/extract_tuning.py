@@ -6,7 +6,9 @@ SimulationFullBuild / SimulationDeltaBuild package. This turns it into XML once
 shared references (<r x=...>) filled in, to extracted/tuning/<name>.xml. The patch (Delta)
 copy wins over the pack's original, as in the game.
 python -I tools/extract_tuning.py <instance name> [...]
-python -I tools/extract_tuning.py --list <text>      (names containing <text>)"""
+python -I tools/extract_tuning.py --list <text>      (names containing <text>)
+python -I tools/extract_tuning.py --all <text>       (write every instance whose name contains <text>,
+                                                      e.g. recipe_Gemology_Jewelry_ for all 48 price rungs)"""
 import sys, os, copy
 import xml.etree.ElementTree as ET
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,6 +67,8 @@ def main(args):
         names = sorted(set(n for _, r in roots for n in instances(r) if args[1].lower() in n.lower()))
         print('\n'.join(names))
         return
+    if args and args[0] == '--all':
+        args = sorted(set(n for _, r in roots for n in instances(r) if args[1].lower() in n.lower()))
     os.makedirs(os.path.join(OUT, 'tuning'), exist_ok=True)
     for name in args:
         for tag, root in roots:

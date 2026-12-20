@@ -80,6 +80,14 @@ def make_region_map(ea_rmap, ea_key, new_inst, key_map):
         b = b.replace(old, struct.pack('<QII', ni, nt, ng))
     return b
 
+# Unique per mod (feeds the string table key). Change it for every new mod.
+MOD_KEY = 'SolitaireDrop'
+
+# Each design: src_* = EA's design to clone (the look); ea_tier = rung of EA's price ladder
+# (1 Basic ... 12 Plumbob) that sets price, crafting fee, crystal value multipliers and unlock
+# level, chosen from the piece's complexity (SKILL.md section 5). Optional exact overrides:
+# retail_price, crafting_fee, skill_level (None = from the start, for the pipeline test only).
+# display / desc: what the player reads; name only what the game really shows (SKILL.md section 6).
 DESIGNS = {
     # Pipeline test: EA's Basic Earrings look, new recipe/object/CAS part ids.
     'test': dict(
@@ -93,7 +101,7 @@ DESIGNS = {
         casp_rename=('SP49CraftedBasic', 'SolitaireDropTest'),
         display='Solitaire Drop (Pipeline Test)',
         desc='Test design from the Solitaire Drop mod. It looks like Basic Earrings on purpose: if you can craft and wear this, the mod is loading correctly.',
-        skill_level=None,
+        skill_level=None,   # pipeline test only: unlocked from the start. Never ship this
     ),
     # The real design: Delicate earrings' per-crystal textures on the new lever-back solitaire mesh.
     'solitaire': dict(
@@ -107,7 +115,7 @@ DESIGNS = {
         casp_rename=('SP49CraftedDelicate', 'SolitaireDrop'),
         display='Solitaire Drop Earrings',
         desc='A single oval crystal in four prongs, swinging from a little huggie hoop. Classic, simple and always in style.',
-        skill_level=None,   # None = available from the start (for testing); EA's Delicate unlocks at 2
+        ea_tier=5,   # SKILL.md section 5: skill 3, 235 retail, 100 to craft (claw setting, hinged hoop, swinging drop)
         geoms=os.path.join(ROOT, 'build', 'geom'),
         thumbs=os.path.join(ROOT, 'build', 'thumb_stand'),
         cas_thumbs=os.path.join(ROOT, 'build', 'casthumb_packed', 'earrings'),
@@ -125,7 +133,7 @@ DESIGNS = {
         casp_rename=('SP49CraftedDelicate', 'SolitaireDrop'),
         display='Solitaire Drop Necklace',
         desc='A fine cable chain with a single oval crystal in four prongs, hanging from a little bail. Matches the Solitaire Drop earrings.',
-        skill_level=None,
+        ea_tier=5,   # skill 3: claw-set stone on a bail and a fine cable chain
         geom_manifest=(os.path.join(ROOT, 'build', 'set_geom'), 'necklace'),
         thumbs=os.path.join(ROOT, 'build', 'thumb_necklace'),
         cas_thumbs=os.path.join(ROOT, 'build', 'casthumb_packed', 'necklace'),
@@ -142,7 +150,7 @@ DESIGNS = {
         casp_rename=('SP49CraftedDelicate', 'SolitaireDrop'),
         display='Solitaire Drop Bracelet',
         desc='A fine cable chain with an oval crystal on top of the wrist and two small accent stones. Matches the Solitaire Drop earrings.',
-        skill_level=None,
+        ea_tier=6,   # skill 4: three set stones on a chain
         geom_manifest=(os.path.join(ROOT, 'build', 'set_geom'), 'bracelet'),
         thumbs=os.path.join(ROOT, 'build', 'thumb_bracelet'),
         cas_thumbs=os.path.join(ROOT, 'build', 'casthumb_packed', 'bracelet'),
@@ -159,7 +167,7 @@ DESIGNS = {
         casp_rename=('SP49CraftedDelicate', 'SolitaireDrop'),
         display='Solitaire Drop Ring',
         desc='A slim band with a single oval crystal held high in four prongs. Matches the Solitaire Drop earrings.',
-        skill_level=None,
+        ea_tier=5,   # skill 3: one stone raised in a four-claw setting on a slim band
         geom_manifest=(os.path.join(ROOT, 'build', 'set_geom'), 'ring'),
         thumbs=os.path.join(ROOT, 'build', 'thumb_ring'),
         cas_thumbs=os.path.join(ROOT, 'build', 'casthumb_packed', 'ring'),
@@ -283,13 +291,20 @@ def build_design(spec):
     res = []
     key = spec['key']
     src_recipe_name, src_recipe_id = spec['src_recipe']
+    if spec.get('ea_tier'):
+        # Price, crafting fee, crystal value multipliers and unlock level come from EA's recipe
+        # at that rung of the ladder (1 = Basic ... 12 = Plumbob); the look still comes from
+        # src_obj/src_def. See SKILL.md "Price and unlock level".
+        src_recipe_name = re.sub(r'_\d+$', '_%d' % spec['ea_tier'], src_recipe_name)
+        src_recipe_id = int(re.search(r' s="(\d+)"', open(os.path.join(TUNING_DIR, src_recipe_name + '.xml'), encoding='utf-8').read()).group(1))
     src_obj_name, src_obj_id = spec['src_obj']
     recipe_id, obj_id, def_id = new_id(spec['recipe_name']), new_id(spec['obj_name']), new_id(spec['def_name'])
     name_key, desc_key = fnv32(key + ':name'), fnv32(key + ':desc')
 
     recipe_xml = open(os.path.join(TUNING_DIR, src_recipe_name + '.xml'), encoding='utf-8').read()
     obj_xml = open(os.path.join(TUNING_DIR, src_obj_name + '.xml'), encoding='utf-8').read()
-    src_name_key = int(re.search(r'<T n="name">0x([0-9A-Fa-f]{8})</T>', recipe_xml).group(1), 16)
+    m_name = re.search(r'<T n="name">0x([0-9A-Fa-f]{1,8})</T>', recipe_xml)   # EA drops leading zeros
+    src_name_key = int(m_name.group(1), 16)
     src_casps = sorted(set(int(x) for x in re.findall(r'<T n="cas_part">(\d+)</T>', obj_xml)))
 
     wanted = {(T_SIMDATA, src_recipe_id), (T_SIMDATA, src_obj_id), (T_OBJDEF, spec['src_def']), (T_COBJ, spec['src_def'])}
@@ -298,12 +313,21 @@ def build_design(spec):
 
     # --- recipe
     x = recipe_xml.replace('n="%s" s="%d"' % (src_recipe_name, src_recipe_id), 'n="%s" s="%d"' % (spec['recipe_name'], recipe_id))
-    assert x.count('<T n="definition">%d</T>' % spec['src_def']) == 1
-    x = x.replace('<T n="definition">%d</T>' % spec['src_def'], '<T n="definition">%d</T>' % def_id)
-    x = x.replace('<T n="name">0x%08X</T>' % src_name_key, '<T n="name">0x%08X</T>' % name_key)
+    assert len(re.findall(r'<T n="definition">\d+</T>', x)) == 1
+    x = re.sub(r'<T n="definition">\d+</T>', '<T n="definition">%d</T>' % def_id, x)
+    if spec.get('retail_price') is not None:
+        assert x.count('<T n="_retail_price">') == 1
+        x = re.sub(r'<T n="_retail_price">\d+</T>', '<T n="_retail_price">%d</T>' % spec['retail_price'], x)
+    if spec.get('crafting_fee') is not None:
+        assert x.count('<T n="flat_fee">') == 1
+        x = re.sub(r'<T n="flat_fee">\d+</T>', '<T n="flat_fee">%d</T>' % spec['crafting_fee'], x)
+    assert x.count(m_name.group(0)) == 1
+    x = x.replace(m_name.group(0), '<T n="name">0x%08X</T>' % name_key)
     # unlock level: the recipe's own skill_test block is the last one in the file
     m = list(re.finditer(r'  <V t="enabled" n="skill_test">.*?\n  </V>\n', x, re.S))[-1]
-    if spec['skill_level'] is None:
+    if 'skill_level' not in spec:
+        block = m.group(0)   # keep the tier's own unlock level
+    elif spec['skill_level'] is None:
         block = '  <V t="enabled" n="skill_test">\n    <U n="enabled">\n      <T n="skill">350972</T>\n    </U>\n  </V>\n'
     else:
         block = ('  <V t="enabled" n="skill_test">\n    <U n="enabled">\n      <T n="skill">350972</T>\n'
@@ -312,7 +336,13 @@ def build_design(spec):
     x = x[:m.start()] + block + x[m.end():]
     res.append((T_RECIPE, 0, recipe_id, x.encode('utf-8')))
     g, sd = src[(T_SIMDATA, src_recipe_id)]
-    res.append((T_SIMDATA, g, recipe_id, patch_simdata(sd, src_recipe_name, spec['recipe_name'], (src_name_key, name_key))))
+    sd = patch_simdata(sd, src_recipe_name, spec['recipe_name'], (src_name_key, name_key))
+    if spec.get('retail_price') is not None:
+        # the recipe SimData repeats _retail_price (UINT32 at the row's start); the picker reads it
+        b = bytearray(sd); d = Data(bytes(b)); row = d.tables[0]['rows']
+        col = [c for c in d.schemas[d.tables[0]['schema']]['cols'] if c['name'] == '_retail_price'][0]
+        struct.pack_into('<I', b, row + col['offset'], spec['retail_price']); sd = bytes(b)
+    res.append((T_SIMDATA, g, recipe_id, sd))
 
     # --- CAS parts (one per source part; meshes swapped when we have our own)
     tgi_replace = None
@@ -447,7 +477,8 @@ def build(out_path, design_names):
     for n in design_names:
         r, s, ids = build_design(DESIGNS[n])
         res += r; strings.update(s); report[n] = ids
-    stbl_inst = fnv64('SolitaireDropMod:stbl', high_bit=False) & 0x00FFFFFFFFFFFFFF  # top byte 00 = English
+    # one string table per mod: a key shared with another mod makes one overwrite the other's names
+    stbl_inst = fnv64(MOD_KEY + 'Mod:stbl', high_bit=False) & 0x00FFFFFFFFFFFFFF  # top byte 00 = English
     res.append((T_STBL, 0x80000000, stbl_inst, write_stbl(strings)))
     keys = [(t, g, i) for t, g, i, _ in res]
     assert len(keys) == len(set(keys)), 'duplicate resource keys'

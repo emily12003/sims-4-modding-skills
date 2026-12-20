@@ -22,7 +22,7 @@ is an example, not a requirement.
 
 | Step | Command | Output |
 |---|---|---|
-| Tuning (recipes, crafted objects) | `python -I tools/extract_tuning.py --list Jewelry` then `python -I tools/extract_tuning.py recipe_Gemology_Jewelry_Ring_4 gemologyTable_CraftedJewelry_Ring` | `extracted/tuning/*.xml` |
+| Tuning (recipes, crafted objects) | `python -I tools/extract_tuning.py --list Jewelry` then `python -I tools/extract_tuning.py --all recipe_Gemology_Jewelry_` (all 48 recipes: `build_mod.py` takes each piece's price rung from them) and `python -I tools/extract_tuning.py gemologyTable_CraftedJewelry_Ring` | `extracted/tuning/*.xml` |
 | A CAS part and everything it uses | `py37 -I tools/extract_casp_assets.py extracted/casp 0x5BE4B` | `extracted/casp/<ID>/` (GEOMs, region map, textures, `tgis.txt`) |
 | Body meshes | `py37 -I tools/extract_body.py` | `extracted/body/yfTop_Nude_lod0.geom`, `yfHead_lod0.geom` |
 | Display models | `py37 -I tools/display_dump.py` (edit its MODL instances for your pieces) | `extracted/model_<piece>/`, `build/display_<piece>.json` |

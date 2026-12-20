@@ -7,8 +7,10 @@
    `jewelry_crafting.jewelry_crafting_tuning`). This list lives in tuning, not in each recipe,
    so a new recipe file alone **never appears**. The script mod adds your recipe IDs to it.
 2. Each **recipe** (`recipe_Gemology_Jewelry_<Type>_<N>`) names the result object definition
-   (`<T n="definition">`), its display name (`<T n="name">0x…</T>`, an STBL key) and the unlock
-   level (`skill_test` with skill 350972, the gemology skill).
+   (`<T n="definition">`), its display name (`<T n="name">0x…</T>`, an STBL key, sometimes
+   written with fewer than 8 hex digits), the unlock level (`skill_test` with skill 350972, the
+   gemology skill) and the economy: `_retail_price`, `crafting_cost` / `flat_fee` and
+   `simoleon_value_modifiers_map`. `N` is the rung of EA's price ladder (SKILL.md section 5).
 3. The crafted **object tuning** (`gemologyTable_CraftedJewelry_<Type>`) has a jewellery
    component mapping each crystal to a **CAS part** (`<T n="cas_part">…</T>`, one per crystal
    colour). Putting it on adds that part to the Sim's outfit.
@@ -17,12 +19,13 @@
 
 ## Cloning a design  [build_mod.py: build_design]
 
-Pick EA's design closest to yours (Delicate was the simplest), then for each design:
+Pick EA's design closest to yours for the look (Delicate was the simplest), and separately the
+price rung for the recipe (SKILL.md section 5). Then for each design:
 
 | Resource | Change |
 |---|---|
-| Recipe XML | instance name and ID (`n="…" s="…"`), `definition` → your OBJD ID, `name` → your STBL key, the recipe's **last** `skill_test` block (unlock level; leave `lower_bound` out to unlock from the start) |
-| Recipe SimData | table name, name key |
+| Recipe XML | cloned from the rung's recipe (`ea_tier`); instance name and ID (`n="…" s="…"`), `definition` → your OBJD ID, `name` → your STBL key; optionally `_retail_price`, `flat_fee` and the **last** `skill_test` block (unlock level; leaving `lower_bound` out unlocks from the start, for the pipeline test only) |
+| Recipe SimData | table name, name key, and `_retail_price` (UINT32 at the row's start) if you override the price |
 | Object tuning XML | instance name and ID; every `cas_part` → your new part IDs |
 | Object tuning SimData | table name |
 | OBJD | definition name, tuning name, tuning ID, MODL key |
@@ -32,7 +35,9 @@ Pick EA's design closest to yours (Delicate was the simplest), then for each des
 
 Add your design as a new entry in `DESIGNS` in `build_mod.py`; the Solitaire entries are the
 worked example (`src_recipe`, `src_obj`, `src_def` are EA's names and IDs, read them from the
-extracted tuning).
+extracted tuning; `ea_tier` picks the price rung, and `build_mod.py` swaps in that rung's recipe
+of the same type). Set `MOD_KEY` to a name unique to your mod. All 48 EA recipes must be in
+`extracted/tuning` (`extract_tuning.py` writes them).
 
 **Tip from experience:** first build a "pipeline test" design that only clones EA's Basic
 design under new IDs, with no new meshes. If you can craft and wear it, IDs, tuning and script
@@ -59,8 +64,8 @@ work, and any later problem is in your art. Remove it before handing the mod ove
 
 ## Testing checklist for the user
 
-1. Design Jewelry picker: the design is listed, with its picture on the blue card, name and
-   unlock level.
+1. Design Jewelry picker: the design is listed, with its picture on the blue card, name,
+   crafting cost and unlock level as planned (a Sim below the level sees it locked).
 2. Craft it: the object on the table shows your piece on the stand, and its inventory icon
    fills the square like EA's do. It must be a crafted piece: bought ones show the catalog
    picture instead of a drawn icon.
