@@ -70,7 +70,7 @@ work, and any later problem is in your art. Remove it before handing the mod ove
    fills the square like EA's do. It must be a crafted piece: bought ones show the catalog
    picture instead of a drawn icon.
 3. Put it on: visible on the Sim, in several outfits (everyday, formal, swimwear) and from the
-   front and side.
+   front and side, with no stray grey shadow on the skin around it (a wrong one is EA's).
 4. CAS: each crystal colour has its own picture.
 5. Save, quit, reload: the Sim still wears it (this catches IDs over 32 bits).
 If anything misbehaves, ask for a screenshot and check `lastException` files and MCCC

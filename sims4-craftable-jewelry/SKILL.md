@@ -160,6 +160,12 @@ IDs with no new art, and check it can be crafted and worn. Remove it before hand
 - **The diffuse texture is not where it looks.** In the CASP, the first texture key typed
   0x3453CF95 is really stored as **LRLE 0x2BC04EDF** with the same instance. The other
   0x3453CF95 entries are a shadow map and a mask.
+- **A grey shadow on the skin that doesn't match the piece** (a ring round the neck above the
+  chain, a line down the chest): EA's necklace, bracelet and ring CAS parts have a **shadow
+  texture** painted in the body's UV space, shaped like EA's own chain and pendant. A clone with
+  new meshes still draws it. Empty the part's shadow slot (`clear_shadow` in `build_mod.py`
+  does this for every part with your own meshes); EA's earrings have no shadow either, so pieces
+  look right without one. Check the skin round every worn piece in CAS, close up.
 - **Jewellery invisible in some outfits**: the region map didn't list the meshes for that
   region, or the part ID was over 32 bits.
 - **The object on the table looked like EA's design**: the OBJD still pointed at EA's MODL.

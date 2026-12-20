@@ -60,7 +60,14 @@ are in bytes, little-endian unless noted. The scripts named in brackets read or 
   character to the TGI offset.
 - **Textures are not where they look**: the first TGI entry typed 0x3453CF95 is the diffuse but
   is really stored as **LRLE 0x2BC04EDF** with the same instance. The other 0x3453CF95 entries
-  are a shadow map (RLE2) and a mask (L8). Leave all textures as EA's.
+  are a shadow map (DXT5 RLE2, in the **body's** UV space: it darkens the skin under EA's
+  piece) and a mask (L8). Leave the textures as EA's, but empty the shadow slot when the
+  meshes are yours.
+- Texture slots sit as one run of TGI indices just before the TGI table:
+  `[diffuse][shadow][composition method][region map][override count][normal][specular]`.
+  The run's distance from the table differs by CASP version (the patched copies in `Delta/`
+  have one more trailing byte), so find it by the TGI types, as `clear_shadow` does. Necklace,
+  bracelet and ring parts have a shadow; earrings have 0 there (no shadow).
 - Each crystal colour is a separate CASP (27 per jewellery type) sharing the meshes.
 
 ## 3. Region map  [build_mod.py: make_region_map]

@@ -259,6 +259,23 @@ def patch_casp(b, src_id, new_id, new_name, tgi_replace=None):
     return bytes(body)
 
 
+def clear_shadow(b):
+    """Empty the CAS part's shadow slot. EA's shadow texture darkens the skin where EA's own
+    piece lies (a necklace's chain and pendant), so on a new mesh it draws a stray shadow. The
+    slot is the byte after the diffuse index, in the run [diffuse][shadow][composition][region
+    map] just before the TGI table (how far before depends on the CASP version, so it is found
+    by the TGI types). EA's earrings already leave it at 0 (no shadow)."""
+    b = bytearray(b)
+    tgi_off, tg = casp_tgis(bytes(b))
+    T_TEX = 0x3453CF95
+    def is_(i, t): return i < len(tg) and tg[i][0] == t
+    hits = [p for p in range(tgi_off - 24, tgi_off - 3)
+            if is_(b[p], T_TEX) and (b[p + 1] == 0 or is_(b[p + 1], T_TEX)) and is_(b[p + 3], T_RMAP)]
+    assert len(hits) == 1, 'unexpected CASP layout'
+    b[hits[0] + 1] = 0
+    return bytes(b)
+
+
 def patch_simdata(b, old_name, new_name, name_key_pair=None):
     tail = old_name.encode() + b'\0'
     assert b.endswith(tail), 'table name is not the last string'
@@ -390,7 +407,10 @@ def build_design(spec):
         if tgi_replace:
             _, tg = casp_tgis(b)
             assert all(k in tg for k in tgi_replace), 'CAS part %s uses different meshes' % nm
-        res.append((T_CASP, ID_GROUP, part_id, patch_casp(b, c, part_id, new_name, tgi_replace)))
+        nb = patch_casp(b, c, part_id, new_name, tgi_replace)
+        if tgi_replace:
+            nb = clear_shadow(nb)   # our own meshes: EA's skin shadow no longer fits (SKILL.md section 4)
+        res.append((T_CASP, ID_GROUP, part_id, nb))
         if spec.get('cas_thumbs'):
             pics = [f for f in os.listdir(spec['cas_thumbs']) if f.startswith('%08X_' % part_id)] if os.path.isdir(spec['cas_thumbs']) else []
             assert pics, 'no CAS catalog pictures for %s' % new_name
